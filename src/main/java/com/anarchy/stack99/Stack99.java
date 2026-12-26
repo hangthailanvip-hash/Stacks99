@@ -357,26 +357,33 @@ public class Stack99 extends JavaPlugin implements Listener {
         }
         inv.setItem(17, makeItem(Material.NETHERITE_HELMET, "§bMũ của pminh", prot, unb, mend, Enchantment.RESPIRATION, Enchantment.AQUA_AFFINITY));
 
-        for (int i = 18; i < 26; i++) {
-            inv.setItem(i, makeItem(Material.MAGENTA_STAINED_GLASS, "§dKính tím by pminh"));
+           private void giveItem(Player player, ItemStack item) {
+        Map<Integer, ItemStack> leftovers = player.getInventory().addItem(item);
+        for (ItemStack leftover : leftovers.values()) {
+            player.getWorld().dropItemNaturally(player.getLocation(), leftover);
         }
-        inv.setItem(26, makeItem(Material.NETHERITE_PICKAXE, "§d§lcúp 32k=)", Enchantment.EFFICIENCY, unb, mend, Enchantment.SILK_TOUCH));
+    }
 
-         private void stackInventory(Player player) {
+    private void stackInventory(Player player) {
         PlayerInventory inv = player.getInventory();
         for (int i = 0; i < 36; i++) {
             try {
                 applyMaxStack(inv.getItem(i));
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
 
         for (int i = 0; i < 36; i++) {
             ItemStack current = inv.getItem(i);
-            if (current == null || current.getType() == Material.AIR || current.getAmount() >= MAX_STACK) continue;
+            if (current == null || current.getType() == Material.AIR || current.getAmount() >= MAX_STACK) {
+                continue;
+            }
 
             for (int j = i + 1; j < 36; j++) {
                 ItemStack other = inv.getItem(j);
-                if (other == null || other.getType() == Material.AIR || current.getType() != other.getType()) continue;
+                if (other == null || other.getType() == Material.AIR || current.getType() != other.getType()) {
+                    continue;
+                }
 
                 try {
                     if (current.isSimilar(other)) {
@@ -392,20 +399,6 @@ public class Stack99 extends JavaPlugin implements Listener {
                         }
                     }
                 } catch (Exception ignored) {
-                }
-            }
-        }
-        player.updateInventory();
-        player.sendMessage("§a§l[Stack99] §eĐã gộp toàn bộ vật phẩm thành stack tối đa §f§l99§e!");
-    }
-
-                    other.setAmount(other.getAmount() - transfer);
-                    if (other.getAmount() == 0) {
-                        inv.setItem(j, null);
-                    }
-                    if (current.getAmount() >= MAX_STACK) {
-                        break;
-                    }
                 }
             }
         }
