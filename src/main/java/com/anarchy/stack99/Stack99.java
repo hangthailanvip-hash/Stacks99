@@ -362,23 +362,12 @@ public class Stack99 extends JavaPlugin implements Listener {
         }
         inv.setItem(26, makeItem(Material.NETHERITE_PICKAXE, "§d§lcúp 32k=)", Enchantment.EFFICIENCY, unb, mend, Enchantment.SILK_TOUCH));
 
-        meta.setBlockState(box);
-        meta.setMaxStackSize(MAX_STACK);
-        shulker.setItemMeta(meta);
-        return shulker;
-    }
-
-    private void giveItem(Player player, ItemStack item) {
-        Map<Integer, ItemStack> leftovers = player.getInventory().addItem(item);
-        for (ItemStack leftover : leftovers.values()) {
-            player.getWorld().dropItemNaturally(player.getLocation(), leftover);
-        }
-    }
-
-    private void stackInventory(Player player) {
+         private void stackInventory(Player player) {
         PlayerInventory inv = player.getInventory();
         for (int i = 0; i < 36; i++) {
-            applyMaxStack(inv.getItem(i));
+            try {
+                applyMaxStack(inv.getItem(i));
+            } catch (Exception ignored) {}
         }
 
         for (int i = 0; i < 36; i++) {
@@ -387,12 +376,29 @@ public class Stack99 extends JavaPlugin implements Listener {
 
             for (int j = i + 1; j < 36; j++) {
                 ItemStack other = inv.getItem(j);
-                if (other == null || other.getType() == Material.AIR) continue;
+                if (other == null || other.getType() == Material.AIR || current.getType() != other.getType()) continue;
 
-                if (current.isSimilar(other)) {
-                    int space = MAX_STACK - current.getAmount();
-                    int transfer = Math.min(space, other.getAmount());
-                    current.setAmount(current.getAmount() + transfer);
+                try {
+                    if (current.isSimilar(other)) {
+                        int space = MAX_STACK - current.getAmount();
+                        int transfer = Math.min(space, other.getAmount());
+                        current.setAmount(current.getAmount() + transfer);
+                        other.setAmount(other.getAmount() - transfer);
+                        if (other.getAmount() <= 0) {
+                            inv.setItem(j, null);
+                        }
+                        if (current.getAmount() >= MAX_STACK) {
+                            break;
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        player.updateInventory();
+        player.sendMessage("§a§l[Stack99] §eĐã gộp toàn bộ vật phẩm thành stack tối đa §f§l99§e!");
+    }
+
                     other.setAmount(other.getAmount() - transfer);
                     if (other.getAmount() == 0) {
                         inv.setItem(j, null);
