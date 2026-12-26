@@ -319,3 +319,4 @@ meta.setMaxStackSize(MAX_STACK);
 shulker.setItemMeta(meta);
 return shulker;
 }
+}
