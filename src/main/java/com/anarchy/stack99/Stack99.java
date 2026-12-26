@@ -8,9 +8,12 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCreativeEvent;
+import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemBreakEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -54,18 +57,86 @@ public class Stack99 extends JavaPlugin implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onInventoryClick(InventoryClickEvent event) {
-        applyMaxStack(event.getCurrentItem());
-        applyMaxStack(event.getCursor());
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onCreative(InventoryCreativeEvent event) {
         applyMaxStack(event.getCurrentItem());
         applyMaxStack(event.getCursor());
     }
 
-    // Tự động trừ 1 và giữ nguyên vị trí (kể cả trên người) khi hỏng 1 cái
+    // Ép mặc nguyên cả stack giáp khi cầm trên tay bấm chuột phải
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onRightClickArmor(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        ItemStack item = event.getItem();
+        if (item == null || item.getType() == Material.AIR || item.getAmount() == 1) return;
+
+        EquipmentSlot slot = item.getType().getEquipmentSlot();
+        if (slot == EquipmentSlot.HEAD || slot == EquipmentSlot.CHEST || slot == EquipmentSlot.LEGS || slot == EquipmentSlot.FEET) {
+            event.setCancelled(true);
+            Player player = event.getPlayer();
+            PlayerInventory inv = player.getInventory();
+            ItemStack currentArmor = inv.getItem(slot);
+
+            inv.setItem(slot, item.clone());
+            if (event.getHand() != null) {
+                inv.setItem(event.getHand(), currentArmor);
+            }
+            player.updateInventory();
+        }
+    }
+
+    // Ép gộp đồ và ép đặt nguyên stack vào ô mặc giáp khi click chuột trong túi đồ
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onInventoryClick(InventoryClickEvent event) {
+        ItemStack current = event.getCurrentItem();
+        ItemStack cursor = event.getCursor();
+
+        applyMaxStack(current);
+        applyMaxStack(cursor);
+
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+
+        // 1. Khi bấm thả cả stack giáp vào ô mặc giáp (SlotType.ARMOR)
+        if (event.getSlotType() == InventoryType.SlotType.ARMOR && cursor != null && cursor.getType() != Material.AIR) {
+            EquipmentSlot slot = cursor.getType().getEquipmentSlot();
+            if (slot == EquipmentSlot.HEAD || slot == EquipmentSlot.CHEST || slot == EquipmentSlot.LEGS || slot == EquipmentSlot.FEET) {
+                event.setCancelled(true);
+                if (current != null && current.isSimilar(cursor) && current.getAmount() < MAX_STACK) {
+                    int space = MAX_STACK - current.getAmount();
+                    int transfer = Math.min(space, cursor.getAmount());
+                    current.setAmount(current.getAmount() + transfer);
+                    cursor.setAmount(cursor.getAmount() - transfer);
+                    if (cursor.getAmount() == 0) {
+                        player.setItemOnCursor(new ItemStack(Material.AIR));
+                    }
+                } else {
+                    ItemStack temp = current != null ? current.clone() : new ItemStack(Material.AIR);
+                    event.setCurrentItem(cursor.clone());
+                    player.setItemOnCursor(temp);
+                }
+                player.updateInventory();
+                return;
+            }
+        }
+
+        // 2. Khi cầm 2 món giống nhau đè lên nhau trong túi đồ
+        if (current != null && cursor != null && current.getType() != Material.AIR && cursor.getType() != Material.AIR) {
+            if (current.isSimilar(cursor) && current.getAmount() < MAX_STACK) {
+                int space = MAX_STACK - current.getAmount();
+                int transfer = Math.min(space, cursor.getAmount());
+                if (transfer > 0) {
+                    event.setCancelled(true);
+                    current.setAmount(current.getAmount() + transfer);
+                    cursor.setAmount(cursor.getAmount() - transfer);
+                    if (cursor.getAmount() == 0) {
+                        player.setItemOnCursor(new ItemStack(Material.AIR));
+                    }
+                    player.updateInventory();
+                }
+            }
+        }
+    }
+
+    // Tự động trừ 1 và giữ nguyên vị trí trên người khi giáp/công cụ hỏng 1 cái
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onItemBreak(PlayerItemBreakEvent event) {
         ItemStack brokenItem = event.getBrokenItem();
@@ -85,7 +156,6 @@ public class Stack99 extends JavaPlugin implements Listener {
             Player player = event.getPlayer();
             PlayerInventory inv = player.getInventory();
 
-            // Xác định chính xác ô vừa bị vỡ (Mũ, Áo, Quần, Giày, Tay chính hay Tay phụ)
             EquipmentSlot brokenSlot = null;
             for (EquipmentSlot slot : EquipmentSlot.values()) {
                 if (brokenItem.equals(inv.getItem(slot))) {
