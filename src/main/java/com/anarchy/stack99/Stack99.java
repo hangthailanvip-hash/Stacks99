@@ -356,17 +356,17 @@ public class Stack99 extends JavaPlugin implements Listener {
             inv.setItem(i, makeItem(Material.ENDER_PEARL, "§3Phase giúp bạn sống lâu"));
         }
         inv.setItem(17, makeItem(Material.NETHERITE_HELMET, "§bMũ của pminh", prot, unb, mend, Enchantment.RESPIRATION, Enchantment.AQUA_AFFINITY));
-
-           private void giveItem(Player player, ItemStack item) {
+      }
+    private void giveItem(Player player, ItemStack item) {
         Map<Integer, ItemStack> leftovers = player.getInventory().addItem(item);
         for (ItemStack leftover : leftovers.values()) {
             player.getWorld().dropItemNaturally(player.getLocation(), leftover);
         }
     }
-    }
     private void stackInventory(Player player) {
         PlayerInventory inv = player.getInventory();
         for (int i = 0; i < 36; i++) {
+
             try {
                 applyMaxStack(inv.getItem(i));
             } catch (Exception ignored) {
