@@ -13,6 +13,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCreativeEvent;
 import org.bukkit.event.player.PlayerItemBreakEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.Damageable;
@@ -64,6 +65,7 @@ public class Stack99 extends JavaPlugin implements Listener {
         applyMaxStack(event.getCursor());
     }
 
+    // Tự động trừ 1 và giữ nguyên vị trí (kể cả trên người) khi hỏng 1 cái
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onItemBreak(PlayerItemBreakEvent event) {
         ItemStack brokenItem = event.getBrokenItem();
@@ -81,13 +83,23 @@ public class Stack99 extends JavaPlugin implements Listener {
             applyMaxStack(remaining);
 
             Player player = event.getPlayer();
+            PlayerInventory inv = player.getInventory();
+
+            // Xác định chính xác ô vừa bị vỡ (Mũ, Áo, Quần, Giày, Tay chính hay Tay phụ)
+            EquipmentSlot brokenSlot = null;
+            for (EquipmentSlot slot : EquipmentSlot.values()) {
+                if (brokenItem.equals(inv.getItem(slot))) {
+                    brokenSlot = slot;
+                    break;
+                }
+            }
+
+            final EquipmentSlot targetSlot = brokenSlot;
             Bukkit.getScheduler().runTaskLater(this, () -> {
-                if (player.getInventory().getItemInMainHand().getType() == Material.AIR) {
-                    player.getInventory().setItemInMainHand(remaining);
-                } else if (player.getInventory().getItemInOffHand().getType() == Material.AIR) {
-                    player.getInventory().setItemInOffHand(remaining);
+                if (targetSlot != null && inv.getItem(targetSlot).getType() == Material.AIR) {
+                    inv.setItem(targetSlot, remaining);
                 } else {
-                    player.getInventory().addItem(remaining);
+                    inv.addItem(remaining);
                 }
             }, 1L);
         }
