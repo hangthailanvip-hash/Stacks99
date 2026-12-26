@@ -1,0 +1,30 @@
+name: Build Stack99 JAR
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Tai ma nguon
+      uses: actions/checkout@v4
+
+    - name: Cai dat Java 21
+      uses: actions/setup-java@v4
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+        cache: maven
+
+    - name: Build file JAR bang Maven
+      run: mvn -B package --file pom.xml
+
+    - name: Xuat file JAR de tai ve
+      uses: actions/upload-artifact@v4
+      with:
+        name: Stack99-Plugin
+        path: target/*.jar
