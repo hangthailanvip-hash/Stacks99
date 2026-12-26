@@ -11,6 +11,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCreativeEvent;
@@ -230,6 +231,38 @@ public class Stack99 extends JavaPlugin implements Listener {
                 }
                 player.updateInventory();
             }, 1L);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPlaceKitShulker(BlockPlaceEvent event) {
+        ItemStack handItem = event.getItemInHand();
+        if (!handItem.hasItemMeta() || !handItem.getItemMeta().hasDisplayName()) return;
+
+        String name = handItem.getItemMeta().getDisplayName();
+        if (!(event.getBlockPlaced().getState() instanceof ShulkerBox placedBox)) return;
+
+        Inventory inv = placedBox.getInventory();
+        Enchantment prot = Enchantment.PROTECTION;
+        Enchantment unb = Enchantment.UNBREAKING;
+        Enchantment mend = Enchantment.MENDING;
+
+        if (name.equals("§b§lkit ntr cpvp by pminh") || name.equals("§9§lkit diamonds cpvp by pminh")) {
+            boolean ntr = name.equals("§b§lkit ntr cpvp by pminh");
+            inv.setItem(0, makeItem(ntr ? Material.NETHERITE_HELMET : Material.DIAMOND_HELMET, "§bMũ của pminh", prot, unb, mend, Enchantment.RESPIRATION, Enchantment.AQUA_AFFINITY));
+            inv.setItem(1, makeItem(ntr ? Material.NETHERITE_CHESTPLATE : Material.DIAMOND_CHESTPLATE, "§bÁo ngực của tui=)", prot, unb, mend));
+            inv.setItem(2, makeItem(ntr ? Material.NETHERITE_LEGGINGS : Material.DIAMOND_LEGGINGS, "§bQuần by pminh", Enchantment.BLAST_PROTECTION, unb, mend, Enchantment.SWIFT_SNEAK));
+            inv.setItem(3, makeItem(ntr ? Material.NETHERITE_BOOTS : Material.DIAMOND_BOOTS, "§bDép của pminh", prot, unb, mend, Enchantment.FEATHER_FALLING, Enchantment.DEPTH_STRIDER));
+            inv.setItem(4, makeItem(Material.SHIELD, "§fKhiên by pminh", unb, mend));
+            inv.setItem(5, makeItem(ntr ? Material.NETHERITE_SWORD : Material.DIAMOND_SWORD, "§c§lVuacheat by pminh", Enchantment.SHARPNESS, unb, mend, Enchantment.KNOCKBACK, Enchantment.SWEEPING_EDGE));
+            inv.setItem(6, makeItem(Material.BOW, "§fCung by pminh", Enchantment.POWER, unb, mend, Enchantment.PUNCH, Enchantment.FLAME));
+            inv.setItem(7, makeItem(Material.CROSSBOW, "§fNỏ by pminh", Enchantment.QUICK_CHARGE, Enchantment.MULTISHOT, unb, mend));
+            inv.setItem(8, makeItem(ntr ? Material.NETHERITE_PICKAXE : Material.DIAMOND_PICKAXE, "§d§lcúp 32k=)", Enchantment.EFFICIENCY, unb, mend, Enchantment.FORTUNE));
+        } else if (name.equals("§e§lchống cpvp by pminh")) {
+            inv.setItem(0, makeItem(Material.NETHERITE_SHOVEL, "§bXẻng by pminh", Enchantment.EFFICIENCY, unb, mend, Enchantment.SILK_TOUCH));
+            inv.setItem(10, makeItem(Material.FLINT_AND_STEEL, "§7Bật lửa by pminh", unb, mend));
+            inv.setItem(17, makeItem(Material.NETHERITE_HELMET, "§bMũ của pminh", prot, unb, mend, Enchantment.RESPIRATION, Enchantment.AQUA_AFFINITY));
+            inv.setItem(26, makeItem(Material.NETHERITE_PICKAXE, "§d§lcúp 32k=)", Enchantment.EFFICIENCY, unb, mend, Enchantment.SILK_TOUCH));
         }
     }
 
