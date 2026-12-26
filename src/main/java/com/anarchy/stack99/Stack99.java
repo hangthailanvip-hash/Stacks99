@@ -363,7 +363,7 @@ public class Stack99 extends JavaPlugin implements Listener {
             player.getWorld().dropItemNaturally(player.getLocation(), leftover);
         }
     }
-
+    }
     private void stackInventory(Player player) {
         PlayerInventory inv = player.getInventory();
         for (int i = 0; i < 36; i++) {
