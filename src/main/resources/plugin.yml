@@ -1,0 +1,7 @@
+name: Stack99
+version: 1.0
+main: com.anarchy.stack99.Stack99
+api-version: '1.21'
+commands:
+  stack:
+    description: Gop toan bo do trong tui thanh stack 99
