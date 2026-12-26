@@ -5,3 +5,6 @@ api-version: '1.21'
 commands:
   stack:
     description: Gop toan bo do trong tui thanh stack 99
+  kit99:
+    description: Tao Shulker Kit PvP stack 99 cho Admin
+    permission: op
