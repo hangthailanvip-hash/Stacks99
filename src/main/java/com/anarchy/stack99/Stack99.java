@@ -101,19 +101,7 @@ public class Stack99 extends JavaPlugin implements Listener {
         ItemStack item = event.getItem().getItemStack();
         applyMaxStack(item);
         event.getItem().setItemStack(item);
-        if (event.getEntity() instanceof Player player) {
-            scheduleUpdate(player);
-        }
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST)
-    public void onInventoryClick(InventoryClickEvent event) {
-        applyMaxStack(event.getCurrentItem());
-        applyMaxStack(event.getCursor());
-
-        if (!(event.getWhoClicked() instanceof Player player)) return;
-
-        // Xử lý mặc giáp trực tiếp vào ô giáp
+            // Xử lý mặc giáp trực tiếp vào ô giáp
         if (event.getSlotType() == InventoryType.SlotType.ARMOR
                 && event.getClickedInventory() == player.getInventory()) {
             ItemStack cursor = event.getCursor();
@@ -132,10 +120,25 @@ public class Stack99 extends JavaPlugin implements Listener {
             }
         }
 
-        // Xử lý gộp khi bấm chuột đặt đồ đè lên nhau
         ItemStack current = event.getCurrentItem();
         ItemStack cursor = event.getCursor();
 
+        // 1. Đặt thẳng stack > 64 vào ô trống bằng chuột trái (chống tách thành 64 + 35)
+        if ((current == null || current.getType() == Material.AIR)
+                && cursor != null && cursor.getType() != Material.AIR
+                && cursor.getAmount() > 64
+                && event.isLeftClick()
+                && event.getSlotType() != InventoryType.SlotType.ARMOR
+                && event.getSlotType() != InventoryType.SlotType.RESULT) {
+            event.setCancelled(true);
+            applyMaxStack(cursor);
+            event.setCurrentItem(cursor.clone());
+            player.setItemOnCursor(null);
+            player.updateInventory();
+            return;
+        }
+
+        // 2. Xử lý gộp khi bấm chuột đặt đồ đè lên nhau
         if (canMerge(current, cursor) && current.getAmount() < MAX_STACK) {
             int space = MAX_STACK - current.getAmount();
             int transfer = Math.min(space, cursor.getAmount());
@@ -146,6 +149,14 @@ public class Stack99 extends JavaPlugin implements Listener {
                 cursor.setAmount(cursor.getAmount() - transfer);
                 if (cursor.getAmount() == 0) {
                     player.setItemOnCursor(null);
+                }
+                player.updateInventory();
+                return;
+            }
+        }
+        scheduleUpdate(player);
+    }
+
                 }
                 player.updateInventory();
             }
