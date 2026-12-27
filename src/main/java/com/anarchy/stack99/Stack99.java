@@ -46,10 +46,30 @@ public class Stack99 extends JavaPlugin implements Listener {
     private void applyMaxStack(ItemStack item) {
         if (item == null || item.getType() == Material.AIR) return;
         ItemMeta meta = item.getItemMeta();
-        if (meta != null && !Objects.equals(meta.getMaxStackSize(), MAX_STACK)) {
-            meta.setMaxStackSize(MAX_STACK);
-            item.setItemMeta(meta);
+        if (meta != null) {
+            boolean changed = false;
+            if (!Objects.equals(meta.getMaxStackSize(), MAX_STACK)) {
+                meta.setMaxStackSize(MAX_STACK);
+                changed = true;
+            }
+            // Chuẩn hóa độ bền nếu đang đầy (damage == 0) để các món đồ giống nhau luôn gộp được
+            if (meta instanceof Damageable damageable && damageable.hasDamage() && damageable.getDamage() == 0) {
+                damageable.resetDamage();
+                changed = true;
+            }
+            if (changed) {
+                item.setItemMeta(meta);
+            }
         }
+    }
+
+    // Hàm kiểm tra 2 vật phẩm có thể gộp vào nhau không (chuẩn hóa trước khi so sánh)
+    private boolean canMerge(ItemStack a, ItemStack b) {
+        if (a == null || b == null || a.getType() == Material.AIR || b.getType() == Material.AIR) return false;
+        if (a.getType() != b.getType()) return false;
+        applyMaxStack(a);
+        applyMaxStack(b);
+        return a.isSimilar(b);
     }
 
     private void updateInventory(Player player) {
@@ -66,13 +86,14 @@ public class Stack99 extends JavaPlugin implements Listener {
         Bukkit.getScheduler().runTask(this, () -> {
             if (player.isOnline()) {
                 updateInventory(player);
+                autoMergeInventory(player);
             }
         });
     }
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
-        updateInventory(event.getPlayer());
+        scheduleUpdate(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -80,6 +101,9 @@ public class Stack99 extends JavaPlugin implements Listener {
         ItemStack item = event.getItem().getItemStack();
         applyMaxStack(item);
         event.getItem().setItemStack(item);
+        if (event.getEntity() instanceof Player player) {
+            scheduleUpdate(player);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -89,6 +113,7 @@ public class Stack99 extends JavaPlugin implements Listener {
 
         if (!(event.getWhoClicked() instanceof Player player)) return;
 
+        // Xử lý mặc giáp trực tiếp vào ô giáp
         if (event.getSlotType() == InventoryType.SlotType.ARMOR
                 && event.getClickedInventory() == player.getInventory()) {
             ItemStack cursor = event.getCursor();
@@ -107,15 +132,11 @@ public class Stack99 extends JavaPlugin implements Listener {
             }
         }
 
+        // Xử lý gộp khi bấm chuột đặt đồ đè lên nhau
         ItemStack current = event.getCurrentItem();
         ItemStack cursor = event.getCursor();
 
-        if (current != null && cursor != null
-                && current.getType() != Material.AIR
-                && cursor.getType() != Material.AIR
-                && current.isSimilar(cursor)
-                && current.getAmount() < MAX_STACK) {
-
+        if (canMerge(current, cursor) && current.getAmount() < MAX_STACK) {
             int space = MAX_STACK - current.getAmount();
             int transfer = Math.min(space, cursor.getAmount());
 
@@ -142,10 +163,26 @@ public class Stack99 extends JavaPlugin implements Listener {
         }
     }
 
+    // Hỗ trợ đầy đủ cả Shift-Click và lấy đồ trong chế độ Creative
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onCreative(InventoryCreativeEvent event) {
-        applyMaxStack(event.getCurrentItem());
-        applyMaxStack(event.getCursor());
+        ItemStack cursor = event.getCursor();
+        ItemStack current = event.getCurrentItem();
+
+        if (cursor != null && cursor.getType() != Material.AIR) {
+            applyMaxStack(cursor);
+            // Nếu Shift-Click trong Creative, Minecraft thường tạo stack 64 trên cursor -> nâng thẳng lên 99
+            if (event.isShiftClick() && cursor.getAmount() == cursor.getType().getMaxStackSize() && cursor.getAmount() > 1) {
+                cursor.setAmount(MAX_STACK);
+            }
+            event.setCursor(cursor);
+        }
+
+        if (current != null && current.getType() != Material.AIR) {
+            applyMaxStack(current);
+            event.setCurrentItem(current);
+        }
+
         if (event.getWhoClicked() instanceof Player player) {
             scheduleUpdate(player);
         }
@@ -192,7 +229,8 @@ public class Stack99 extends JavaPlugin implements Listener {
         player.updateInventory();
         scheduleUpdate(player);
     }
-       @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onItemDamage(PlayerItemDamageEvent event) {
         ItemStack item = event.getItem();
         if (item.getAmount() <= 1) return;
@@ -210,10 +248,9 @@ public class Stack99 extends JavaPlugin implements Listener {
             event.setCancelled(true);
             int remainingAmount = item.getAmount() - 1;
             item.setAmount(remainingAmount);
-            damageable.setDamage(0);
+            damageable.resetDamage();
             item.setItemMeta(meta);
 
-            // Lấy tên hiển thị của món đồ (nếu không đặt tên riêng thì lấy tên loại vật phẩm)
             String itemName = meta.hasDisplayName() ? meta.getDisplayName() : item.getType().name();
             event.getPlayer().sendMessage("§c§l[Stack99] §eBạn đã vỡ 1 " + itemName + "§e, còn lại §f§l" + remainingAmount + "§e!");
         }
@@ -222,30 +259,26 @@ public class Stack99 extends JavaPlugin implements Listener {
     private ItemStack makeItem(Material material, String name, Enchantment... enchants) {
         ItemStack item = new ItemStack(material, MAX_STACK);
         ItemMeta meta = item.getItemMeta();
-        if (meta != null) {
-            meta.setDisplayName(name);
-            meta.setMaxStackSize(MAX_STACK);
-            for (Enchantment enchant : enchants) {
-                meta.addEnchant(enchant, enchant.getMaxLevel(), true);
-            }
-            item.setItemMeta(meta);
-        }
-        return item;
-    }
-
-    private ItemStack buildCpvpShulker(Material color, String name, boolean netherite) {
-        ItemStack shulker = new ItemStack(color, MAX_STACK);
-        BlockStateMeta meta = (BlockStateMeta) shulker.getItemMeta();
-        meta.setDisplayName(name);
-
-        ShulkerBox box = (ShulkerBox) meta.getBlockState();
-        Inventory inv = box.getInventory();
-
-        Enchantment prot = Enchantment.PROTECTION;
-        Enchantment unb = Enchantment.UNBREAKING;
-        Enchantment mend = Enchantment.MENDING;
-
-        Material helm = netherite ? Material.NETHERITE_HELMET : Material.DIAMOND_HELMET;
+if (meta != null) {
+meta.setDisplayName(name);
+meta.setMaxStackSize(MAX_STACK);
+for (Enchantment enchant : enchants) {
+meta.addEnchant(enchant, enchant.getMaxLevel(), true);
+}
+item.setItemMeta(meta);
+}
+return item;
+}
+private ItemStack buildCpvpShulker(Material color, String name, boolean netherite) {
+ItemStack shulker = new ItemStack(color, MAX_STACK);
+BlockStateMeta meta = (BlockStateMeta) shulker.getItemMeta();
+meta.setDisplayName(name);
+ShulkerBox box = (ShulkerBox) meta.getBlockState();
+Inventory inv = box.getInventory();
+Enchantment prot = Enchantment.PROTECTION;
+Enchantment unb = Enchantment.UNBREAKING;
+Enchantment mend = Enchantment.MENDING;
+Material helm = netherite ? Material.NETHERITE_HELMET : Material.DIAMOND_HELMET;
 Material chest = netherite ? Material.NETHERITE_CHESTPLATE : Material.DIAMOND_CHESTPLATE;
 Material legs = netherite ? Material.NETHERITE_LEGGINGS : Material.DIAMOND_LEGGINGS;
 Material boots = netherite ? Material.NETHERITE_BOOTS : Material.DIAMOND_BOOTS;
@@ -315,30 +348,39 @@ for (ItemStack leftover : leftovers.values()) {
 player.getWorld().dropItemNaturally(player.getLocation(), leftover);
 }
 }
-private void stackInventory(Player player) {
+// Tự động gộp ngầm toàn bộ 41 ô trong túi đồ (bao gồm cả ô tay phụ Offhand)
+private boolean autoMergeInventory(Player player) {
 PlayerInventory inv = player.getInventory();
-for (int i = 0; i < 36; i++) {
-try { applyMaxStack(inv.getItem(i)); } catch (Exception ignored) {}
-}
+boolean changed = false;
 for (int i = 0; i < 36; i++) {
 ItemStack current = inv.getItem(i);
 if (current == null || current.getType() == Material.AIR || current.getAmount() >= MAX_STACK) continue;
 for (int j = i + 1; j < 36; j++) {
 ItemStack other = inv.getItem(j);
-if (other == null || other.getType() == Material.AIR || current.getType() != other.getType()) continue;
+if (other == null || other.getType() == Material.AIR) continue;
 try {
-if (current.isSimilar(other)) {
+if (canMerge(current, other)) {
 int space = MAX_STACK - current.getAmount();
 int transfer = Math.min(space, other.getAmount());
 current.setAmount(current.getAmount() + transfer);
 other.setAmount(other.getAmount() - transfer);
 if (other.getAmount() <= 0) inv.setItem(j, null);
+changed = true;
 if (current.getAmount() >= MAX_STACK) break;
 }
 } catch (Exception ignored) {}
 }
 }
+if (changed) {
 player.updateInventory();
+}
+return changed;
+}
+private void stackInventory(Player player) {
+for (int i = 0; i < 36; i++) {
+try { applyMaxStack(player.getInventory().getItem(i)); } catch (Exception ignored) {}
+}
+autoMergeInventory(player);
 player.sendMessage("§a§l[Stack99] §eĐã gộp toàn bộ vật phẩm thành stack tối đa §f§l99§e!");
 }
 @Override
