@@ -52,7 +52,6 @@ public class Stack99 extends JavaPlugin implements Listener {
                 meta.setMaxStackSize(MAX_STACK);
                 changed = true;
             }
-            // Chuẩn hóa độ bền nếu đang đầy (damage == 0) để các món đồ giống nhau luôn gộp được
             if (meta instanceof Damageable damageable && damageable.hasDamage() && damageable.getDamage() == 0) {
                 damageable.resetDamage();
                 changed = true;
@@ -63,7 +62,6 @@ public class Stack99 extends JavaPlugin implements Listener {
         }
     }
 
-    // Hàm kiểm tra 2 vật phẩm có thể gộp vào nhau không (chuẩn hóa trước khi so sánh)
     private boolean canMerge(ItemStack a, ItemStack b) {
         if (a == null || b == null || a.getType() == Material.AIR || b.getType() == Material.AIR) return false;
         if (a.getType() != b.getType()) return false;
@@ -101,7 +99,19 @@ public class Stack99 extends JavaPlugin implements Listener {
         ItemStack item = event.getItem().getItemStack();
         applyMaxStack(item);
         event.getItem().setItemStack(item);
-            // Xử lý mặc giáp trực tiếp vào ô giáp
+        if (event.getEntity() instanceof Player player) {
+            scheduleUpdate(player);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onInventoryClick(InventoryClickEvent event) {
+        applyMaxStack(event.getCurrentItem());
+        applyMaxStack(event.getCursor());
+
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+
+        // Xử lý mặc giáp trực tiếp vào ô giáp
         if (event.getSlotType() == InventoryType.SlotType.ARMOR
                 && event.getClickedInventory() == player.getInventory()) {
             ItemStack cursor = event.getCursor();
@@ -157,13 +167,6 @@ public class Stack99 extends JavaPlugin implements Listener {
         scheduleUpdate(player);
     }
 
-                }
-                player.updateInventory();
-            }
-        }
-        scheduleUpdate(player);
-    }
-
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onInventoryDrag(InventoryDragEvent event) {
         for (ItemStack item : event.getNewItems().values()) {
@@ -174,7 +177,6 @@ public class Stack99 extends JavaPlugin implements Listener {
         }
     }
 
-    // Hỗ trợ đầy đủ cả Shift-Click và lấy đồ trong chế độ Creative
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onCreative(InventoryCreativeEvent event) {
         ItemStack cursor = event.getCursor();
@@ -182,7 +184,6 @@ public class Stack99 extends JavaPlugin implements Listener {
 
         if (cursor != null && cursor.getType() != Material.AIR) {
             applyMaxStack(cursor);
-            // Nếu Shift-Click trong Creative, Minecraft thường tạo stack 64 trên cursor -> nâng thẳng lên 99
             if (event.isShiftClick() && cursor.getAmount() == cursor.getType().getMaxStackSize() && cursor.getAmount() > 1) {
                 cursor.setAmount(MAX_STACK);
             }
@@ -263,13 +264,12 @@ public class Stack99 extends JavaPlugin implements Listener {
             item.setItemMeta(meta);
 
             String itemName = meta.hasDisplayName() ? meta.getDisplayName() : item.getType().name();
-            event.getPlayer().sendMessage("§c§l[Stack99] §eBạn đã vỡ 1 " + itemName + "§e, còn lại §f§l" + remainingAmount + "§e!");
-        }
-    }
-
-    private ItemStack makeItem(Material material, String name, Enchantment... enchants) {
-        ItemStack item = new ItemStack(material, MAX_STACK);
-        ItemMeta meta = item.getItemMeta();
+event.getPlayer().sendMessage("§c§l[Stack99] §eBạn đã vỡ 1 " + itemName + "§e, còn lại §f§l" + remainingAmount + "§e!");
+}
+}
+private ItemStack makeItem(Material material, String name, Enchantment... enchants) {
+ItemStack item = new ItemStack(material, MAX_STACK);
+ItemMeta meta = item.getItemMeta();
 if (meta != null) {
 meta.setDisplayName(name);
 meta.setMaxStackSize(MAX_STACK);
@@ -359,7 +359,6 @@ for (ItemStack leftover : leftovers.values()) {
 player.getWorld().dropItemNaturally(player.getLocation(), leftover);
 }
 }
-// Tự động gộp ngầm toàn bộ 41 ô trong túi đồ (bao gồm cả ô tay phụ Offhand)
 private boolean autoMergeInventory(Player player) {
 PlayerInventory inv = player.getInventory();
 boolean changed = false;
