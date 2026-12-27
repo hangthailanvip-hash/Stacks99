@@ -375,7 +375,7 @@ if (!player.isOp()) {
 player.sendMessage("§cUnknown or incomplete command, see below for error");
 return true;
 }
-List argList = Arrays.asList(args);
+List<String> argList = Arrays.asList(args);
 if (argList.isEmpty()) {
 player.sendMessage("§eDùng: §b/kit99 ntr§e, §9/kit99 diamonds§e, §e/kit99 3");
 return true;
