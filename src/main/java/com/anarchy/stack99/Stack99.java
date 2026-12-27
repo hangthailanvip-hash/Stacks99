@@ -17,7 +17,7 @@ import org.bukkit.event.inventory.InventoryCreativeEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.event.player.PlayerItemBreakEvent;
+import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
@@ -192,51 +192,25 @@ public class Stack99 extends JavaPlugin implements Listener {
         player.updateInventory();
         scheduleUpdate(player);
     }
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onItemDamage(PlayerItemDamageEvent event) {
+        ItemStack item = event.getItem();
+        if (item.getAmount() <= 1) return;
 
-    @EventHandler(priority = EventPriority.HIGHEST)
-    public void onItemBreak(PlayerItemBreakEvent event) {
-        ItemStack brokenItem = event.getBrokenItem();
-        int amount = brokenItem.getAmount();
+        ItemMeta meta = item.getItemMeta();
+        if (!(meta instanceof Damageable damageable)) return;
 
-        if (amount > 1) {
-            Player player = event.getPlayer();
-            PlayerInventory inv = player.getInventory();
+        int maxDurability = item.getType().getMaxDurability();
+        if (maxDurability <= 0) return;
 
-            EquipmentSlot brokenSlot = null;
-            for (EquipmentSlot slot : EquipmentSlot.values()) {
-                ItemStack slotItem = inv.getItem(slot);
-                if (slotItem != null && slotItem.equals(brokenItem)) {
-                    brokenSlot = slot;
-                    break;
-                }
-            }
+        int currentDamage = damageable.getDamage();
+        int incomingDamage = event.getDamage();
 
-            ItemStack remaining = brokenItem.clone();
-            remaining.setAmount(amount - 1);
-
-            ItemMeta meta = remaining.getItemMeta();
-            if (meta instanceof Damageable damageable) {
-                damageable.setDamage(0);
-                remaining.setItemMeta(meta);
-            }
-            applyMaxStack(remaining);
-
-            final EquipmentSlot targetSlot = brokenSlot;
-            Bukkit.getScheduler().runTaskLater(this, () -> {
-                if (!player.isOnline()) return;
-
-                if (targetSlot != null) {
-                    ItemStack currentInSlot = inv.getItem(targetSlot);
-                    if (currentInSlot == null || currentInSlot.getType() == Material.AIR) {
-                        inv.setItem(targetSlot, remaining);
-                        player.updateInventory();
-                        return;
-                    }
-                }
-
-                giveItem(player, remaining);
-                player.updateInventory();
-            }, 1L);
+        if (currentDamage + incomingDamage >= maxDurability) {
+            event.setCancelled(true);
+            item.setAmount(item.getAmount() - 1);
+            damageable.setDamage(0);
+            item.setItemMeta(meta);
         }
     }
 
