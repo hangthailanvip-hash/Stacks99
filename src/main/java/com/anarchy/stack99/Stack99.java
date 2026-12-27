@@ -192,7 +192,7 @@ public class Stack99 extends JavaPlugin implements Listener {
         player.updateInventory();
         scheduleUpdate(player);
     }
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+       @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onItemDamage(PlayerItemDamageEvent event) {
         ItemStack item = event.getItem();
         if (item.getAmount() <= 1) return;
@@ -208,9 +208,14 @@ public class Stack99 extends JavaPlugin implements Listener {
 
         if (currentDamage + incomingDamage >= maxDurability) {
             event.setCancelled(true);
-            item.setAmount(item.getAmount() - 1);
+            int remainingAmount = item.getAmount() - 1;
+            item.setAmount(remainingAmount);
             damageable.setDamage(0);
             item.setItemMeta(meta);
+
+            // Lấy tên hiển thị của món đồ (nếu không đặt tên riêng thì lấy tên loại vật phẩm)
+            String itemName = meta.hasDisplayName() ? meta.getDisplayName() : item.getType().name();
+            event.getPlayer().sendMessage("§c§l[Stack99] §eBạn đã vỡ 1 " + itemName + "§e, còn lại §f§l" + remainingAmount + "§e!");
         }
     }
 
