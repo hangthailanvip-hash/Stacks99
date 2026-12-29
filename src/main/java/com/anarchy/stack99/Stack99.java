@@ -50,7 +50,7 @@ public class Stack99 extends JavaPlugin implements Listener {
 
     @Override
     public void onEnable() {
-        this.kitItemKey = new NamespacedKey(this, "kit99_item");
+        this.kitItemKey = new NamespacedKey(this, "kit99_type");
         Bukkit.getPluginManager().registerEvents(this, this);
 
         // Bộ quét tự động mỗi 5 tick (0.25 giây): Bắt mọi trường hợp nhận đồ từ /give, /dupe, /ah, Bottle Exp...
@@ -70,8 +70,6 @@ public class Stack99 extends JavaPlugin implements Listener {
         if (item == null || item.getType() == Material.AIR) return;
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            if (meta.getPersistentDataContainer().has(kitItemKey, PersistentDataType.BYTE)) return;
-
             boolean changed = false;
             if (!Objects.equals(meta.getMaxStackSize(), MAX_STACK)) {
                 meta.setMaxStackSize(MAX_STACK);
@@ -99,14 +97,13 @@ public class Stack99 extends JavaPlugin implements Listener {
         ItemMeta metaB = b.getItemMeta();
         if (metaA == null || metaB == null) return true;
 
-        // Không gộp đồ đang nằm trong Shulker Kit chưa mở
-        if (metaA.getPersistentDataContainer().has(kitItemKey, PersistentDataType.BYTE)
-                || metaB.getPersistentDataContainer().has(kitItemKey, PersistentDataType.BYTE)) {
-            return false;
-        }
-
-        // Không gộp 2 Shulker Box khác ruột nhau
+        // Không gộp 2 Shulker Box khác ruột nhau hoặc khác loại kit
         if (metaA instanceof BlockStateMeta || metaB instanceof BlockStateMeta) {
+            String kitA = metaA.getPersistentDataContainer().get(kitItemKey, PersistentDataType.STRING);
+            String kitB = metaB.getPersistentDataContainer().get(kitItemKey, PersistentDataType.STRING);
+            if (kitA != null || kitB != null) {
+                return Objects.equals(kitA, kitB);
+            }
             return a.isSimilar(b);
         }
 
@@ -258,7 +255,7 @@ public class Stack99 extends JavaPlugin implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onCreative(InventoryCreativeEvent event) {
-ItemStack cursor = event.getCursor();
+        ItemStack cursor = event.getCursor();
 ItemStack current = event.getCurrentItem();
 if (cursor != null && cursor.getType() != Material.AIR) {
 applyMaxStack(cursor);
@@ -331,63 +328,25 @@ event.getPlayer().sendMessage("§c§l[Stack99] §eBạn đã vỡ 1 " + itemName
 }
 }
 private ItemStack makeItem(Material material, String name, Enchantment... enchants) {
-boolean hasDurability = material.getMaxDurability() > 0;
-ItemStack item = new ItemStack(material, hasDurability ? 1 : MAX_STACK);
+ItemStack item = new ItemStack(material, MAX_STACK);
 ItemMeta meta = item.getItemMeta();
 if (meta != null) {
 meta.setDisplayName(name);
 for (Enchantment enchant : enchants) {
 meta.addEnchant(enchant, enchant.getMaxLevel(), true);
 }
-if (hasDurability) {
-meta.getPersistentDataContainer().set(kitItemKey, PersistentDataType.BYTE, (byte) 1);
-} else {
 meta.setMaxStackSize(MAX_STACK);
-}
 item.setItemMeta(meta);
 }
 return item;
 }
-private void restoreKit99Items(Inventory inv) {
-for (int i = 0; i < inv.getSize(); i++) {
-ItemStack item = inv.getItem(i);
-if (item == null || item.getType() == Material.AIR) continue;
-ItemMeta meta = item.getItemMeta();
-if (meta != null && meta.getPersistentDataContainer().has(kitItemKey, PersistentDataType.BYTE)) {
-meta.getPersistentDataContainer().remove(kitItemKey);
-meta.setMaxStackSize(MAX_STACK);
-item.setItemMeta(meta);
-item.setAmount(MAX_STACK);
-inv.setItem(i, item);
-}
-}
-}
-@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-public void onPlaceKitShulker(BlockPlaceEvent event) {
-Block block = event.getBlockPlaced();
-if (block.getState() instanceof ShulkerBox) {
-Bukkit.getScheduler().runTask(this, () -> {
-if (block.getState() instanceof ShulkerBox box) {
-restoreKit99Items(box.getInventory());
-}
-});
-}
-}
-@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-public void onOpenKitShulker(InventoryOpenEvent event) {
-if (event.getInventory().getHolder() instanceof ShulkerBox) {
-restoreKit99Items(event.getInventory());
-}
-}
-private ItemStack buildCpvpShulker(Material color, String name, boolean netherite) {
-ItemStack shulker = new ItemStack(color, 1);
-BlockStateMeta meta = (BlockStateMeta) shulker.getItemMeta();
-meta.setDisplayName(name);
-ShulkerBox box = (ShulkerBox) meta.getBlockState();
-Inventory inv = box.getInventory();
+private void fillKitInventory(Inventory inv, String kitType) {
+inv.clear();
 Enchantment prot = Enchantment.PROTECTION;
 Enchantment unb = Enchantment.UNBREAKING;
 Enchantment mend = Enchantment.MENDING;
+if (kitType.equals("ntr") || kitType.equals("diamonds")) {
+boolean netherite = kitType.equals("ntr");
 Material helm = netherite ? Material.NETHERITE_HELMET : Material.DIAMOND_HELMET;
 Material chest = netherite ? Material.NETHERITE_CHESTPLATE : Material.DIAMOND_CHESTPLATE;
 Material legs = netherite ? Material.NETHERITE_LEGGINGS : Material.DIAMOND_LEGGINGS;
@@ -415,20 +374,7 @@ inv.setItem(23, makeItem(Material.OBSIDIAN, "§5Obsidian by pminh"));
 inv.setItem(24, makeItem(Material.ENDER_PEARL, "§3Phase giúp bạn sống lâu"));
 inv.setItem(25, makeItem(Material.ENCHANTED_GOLDEN_APPLE, "§6§lGap Made In My Clan"));
 inv.setItem(26, makeItem(Material.GOLDEN_APPLE, "§eGap Made In My Clan"));
-meta.setBlockState(box);
-meta.setMaxStackSize(MAX_STACK);
-shulker.setItemMeta(meta);
-return shulker;
-}
-private ItemStack buildAntiCpvpShulker() {
-ItemStack shulker = new ItemStack(Material.YELLOW_SHULKER_BOX, 1);
-BlockStateMeta meta = (BlockStateMeta) shulker.getItemMeta();
-meta.setDisplayName("§e§lchống cpvp by pminh");
-ShulkerBox box = (ShulkerBox) meta.getBlockState();
-Inventory inv = box.getInventory();
-Enchantment prot = Enchantment.PROTECTION;
-Enchantment unb = Enchantment.UNBREAKING;
-Enchantment mend = Enchantment.MENDING;
+} else if (kitType.equals("3")) {
 inv.setItem(0, makeItem(Material.NETHERITE_SHOVEL, "§bXẻng by pminh", Enchantment.EFFICIENCY, unb, mend, Enchantment.SILK_TOUCH));
 for (int i = 1; i < 8; i++) {
 inv.setItem(i, makeItem(Material.COBWEB, "§fMạng nhện by pminh"));
@@ -447,10 +393,49 @@ for (int i = 18; i < 26; i++) {
 inv.setItem(i, makeItem(Material.MAGENTA_STAINED_GLASS, "§dKính tím by pminh"));
 }
 inv.setItem(26, makeItem(Material.NETHERITE_PICKAXE, "§d§lcúp 32k=)", Enchantment.EFFICIENCY, unb, mend, Enchantment.SILK_TOUCH));
-meta.setBlockState(box);
+}
+}
+@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+public void onPlaceKitShulker(BlockPlaceEvent event) {
+ItemStack handItem = event.getItemInHand();
+ItemMeta meta = handItem.getItemMeta();
+if (meta == null) return;
+String kitType = meta.getPersistentDataContainer().get(kitItemKey, PersistentDataType.STRING);
+if (kitType == null) return;
+Block block = event.getBlockPlaced();
+Bukkit.getScheduler().runTask(this, () -> {
+if (block.getState() instanceof ShulkerBox box) {
+fillKitInventory(box.getInventory(), kitType);
+}
+});
+}
+@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+public void onOpenKitShulker(InventoryOpenEvent event) {
+if (event.getInventory().getHolder() instanceof ShulkerBox box) {
+String kitType = box.getPersistentDataContainer().get(kitItemKey, PersistentDataType.STRING);
+if (kitType != null) {
+fillKitInventory(event.getInventory(), kitType);
+box.getPersistentDataContainer().remove(kitItemKey);
+box.update();
+}
+}
+}
+private ItemStack createTaggedShulker(Material color, String name, String kitType) {
+ItemStack shulker = new ItemStack(color, 1);
+ItemMeta meta = shulker.getItemMeta();
+if (meta != null) {
+meta.setDisplayName(name);
 meta.setMaxStackSize(MAX_STACK);
+meta.getPersistentDataContainer().set(kitItemKey, PersistentDataType.STRING, kitType);
 shulker.setItemMeta(meta);
+}
 return shulker;
+}
+private ItemStack buildCpvpShulker(Material color, String name, boolean netherite) {
+return createTaggedShulker(color, name, netherite ? "ntr" : "diamonds");
+}
+private ItemStack buildAntiCpvpShulker() {
+return createTaggedShulker(Material.YELLOW_SHULKER_BOX, "§e§lchống cpvp by pminh", "3");
 }
 private void giveItem(Player player, ItemStack item) {
 Map<Integer, ItemStack> leftovers = player.getInventory().addItem(item);
@@ -529,5 +514,4 @@ return true;
 }
 }
 return false;
-}
 }
