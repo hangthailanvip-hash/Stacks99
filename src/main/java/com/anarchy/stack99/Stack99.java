@@ -3,6 +3,7 @@ package com.anarchy.stack99;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.block.Block;
 import org.bukkit.block.ShulkerBox;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -86,7 +87,7 @@ public class Stack99 extends JavaPlugin implements Listener {
         }
     }
 
-    // Kiểm tra 2 vật phẩm có thể gộp vào nhau không (bao gồm cả Bottle Exp và đồ không có tên/enchant)
+    // Kiểm tra 2 vật phẩm có thể gộp vào nhau không (ép gộp mọi đồ cùng loại, cùng tên, cùng enchant)
     private boolean canMerge(ItemStack a, ItemStack b) {
         if (a == null || b == null || a.getType() == Material.AIR || b.getType() == Material.AIR) return false;
         if (a.getType() != b.getType()) return false;
@@ -94,19 +95,25 @@ public class Stack99 extends JavaPlugin implements Listener {
         applyMaxStack(a);
         applyMaxStack(b);
 
-        if (a.isSimilar(b)) return true;
-
-        // Xử lý riêng cho các vật phẩm thông thường như Bottle Exp (EXPERIENCE_BOTTLE) bị lệch tag meta rỗng
         ItemMeta metaA = a.getItemMeta();
         ItemMeta metaB = b.getItemMeta();
-        if (metaA != null && metaB != null) {
-            boolean plainA = !metaA.hasDisplayName() && !metaA.hasLore() && !metaA.hasEnchants() && !(metaA instanceof BlockStateMeta);
-            boolean plainB = !metaB.hasDisplayName() && !metaB.hasLore() && !metaB.hasEnchants() && !(metaB instanceof BlockStateMeta);
-            if (plainA && plainB && a.getType().getMaxDurability() == 0) {
-                return true;
-            }
+        if (metaA == null || metaB == null) return true;
+
+        // Không gộp đồ đang nằm trong Shulker Kit chưa mở
+        if (metaA.getPersistentDataContainer().has(kitItemKey, PersistentDataType.BYTE)
+                || metaB.getPersistentDataContainer().has(kitItemKey, PersistentDataType.BYTE)) {
+            return false;
         }
-        return false;
+
+        // Không gộp 2 Shulker Box khác ruột nhau
+        if (metaA instanceof BlockStateMeta || metaB instanceof BlockStateMeta) {
+            return a.isSimilar(b);
+        }
+
+        String nameA = metaA.hasDisplayName() ? metaA.getDisplayName() : "";
+        String nameB = metaB.hasDisplayName() ? metaB.getDisplayName() : "";
+
+        return nameA.equals(nameB) && metaA.getEnchants().equals(metaB.getEnchants());
     }
 
     private void updateInventory(Player player) {
@@ -251,10 +258,9 @@ public class Stack99 extends JavaPlugin implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onCreative(InventoryCreativeEvent event) {
-        ItemStack cursor = event.getCursor();
-        ItemStack current = event.getCurrentItem();
-
-        if (cursor != null && cursor.getType() != Material.AIR) {
+ItemStack cursor = event.getCursor();
+ItemStack current = event.getCurrentItem();
+if (cursor != null && cursor.getType() != Material.AIR) {
 applyMaxStack(cursor);
 if (event.isShiftClick() && cursor.getAmount() == cursor.getType().getMaxStackSize() && cursor.getAmount() > 1) {
 cursor.setAmount(MAX_STACK);
@@ -358,8 +364,13 @@ inv.setItem(i, item);
 }
 @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
 public void onPlaceKitShulker(BlockPlaceEvent event) {
-if (event.getBlockPlaced().getState() instanceof ShulkerBox box) {
+Block block = event.getBlockPlaced();
+if (block.getState() instanceof ShulkerBox) {
+Bukkit.getScheduler().runTask(this, () -> {
+if (block.getState() instanceof ShulkerBox box) {
 restoreKit99Items(box.getInventory());
+}
+});
 }
 }
 @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
